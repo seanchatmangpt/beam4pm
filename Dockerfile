@@ -189,4 +189,9 @@ ENV LANG=C.UTF-8
 
 COPY --from=builder /app/_build/default/lib/beam4pm/ebin /opt/beam4pm/ebin
 
+# W233: unprivileged runtime user (demo reads ebin only; no writable dirs).
+RUN groupadd --system --gid 10001 app \
+ && useradd --system --uid 10001 --gid app --create-home --home-dir /home/app app
+USER 10001:10001
+
 CMD ["erl", "-noshell", "-pa", "/opt/beam4pm/ebin", "-eval", "beam4pm_demo:run()", "-s", "init", "stop"]

@@ -39,6 +39,14 @@ defmodule BeamPM.StrataQualificationOcelTest do
   @castle_event_names Enum.map(BeamPM.CastleOcel.event_names(), & &1)
   @castle_required_objects BeamPM.CastleOcel.required_objects()
 
+  # Typed loud skip (compile-time; ExUnit cannot skip from a test body).
+  @python_skip_reason (if System.find_executable("python3") do
+                         false
+                       else
+                         "LOUD_SKIP[3]: python3 not found on PATH; the strata converter " <>
+                           "(qualification/strata_pack_ocel.py) cannot run"
+                       end)
+
   defp report, do: @report_path |> File.read!() |> Jason.decode!()
 
   defp fixture_sha, do: Base.encode16(:crypto.hash(:sha256, File.read!(@report_path)), case: :lower)
@@ -64,6 +72,7 @@ defmodule BeamPM.StrataQualificationOcelTest do
     assert report["pack_count"] == 7
   end
 
+  @tag skip: @python_skip_reason
   test "one event per pack verdict, standing 1:1, refusal class carried" do
     %{events: events} = decoded()
     packs = report()["packs"]
@@ -86,6 +95,7 @@ defmodule BeamPM.StrataQualificationOcelTest do
     end)
   end
 
+  @tag skip: @python_skip_reason
   test "event types are CastleOcel vocabulary members with required object identities" do
     %{events: events, objects: objects} = decoded()
 
@@ -111,6 +121,7 @@ defmodule BeamPM.StrataQualificationOcelTest do
     end)
   end
 
+  @tag skip: @python_skip_reason
   test "drift court: two runs convert to identical bytes" do
     assert convert() == convert()
   end
@@ -119,7 +130,7 @@ defmodule BeamPM.StrataQualificationOcelTest do
   @as_of_head "fb123a452b52b64976185d1ad53937b2c52e7281"
   @as_of_date "2026-10-13"
   @refresh_command """
-  cd /Users/sac/ggen-marketplace && python3 scripts/qualify_packs.py \
+  cd #{@marketplace_path} && python3 scripts/qualify_packs.py \
     --report /tmp/strata-qualification-current.json --workers 7 \
     --pack strata-cas-pack --pack strata-pn64-pack --pack strata-protocol-pack \
     --pack strata-signer-pack --pack strata-stratus-pack \

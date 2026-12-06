@@ -43,6 +43,8 @@ echo "== GATE LINT-TRUTH: scanning hand-authored docs/source for banned overclai
 mapfile -t files < <(find_hand_authored)
 echo "scanning ${#files[@]} hand-authored files"
 
+if [ "${#files[@]}" -eq 0 ]; then echo "GATE LINT-TRUTH: ERROR -- scanned 0 hand-authored files (SEARCH_DIRS missing or find failed); a scan of nothing proves nothing" >&2; exit 2; fi
+
 report="$(mktemp)"
 trap 'rm -f "$report"' EXIT
 

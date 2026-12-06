@@ -31,7 +31,7 @@ defmodule BeamPM.OcelLogIngest do
   use Plug.Router
   alias BeamPM.OcelLogStore
 
-  plug(Plug.Parsers, parsers: [:json], json_decoder: JSON, pass: ["application/json"])
+  plug(Plug.Parsers, parsers: [:json], json_decoder: JSON, length: 8_000_000, pass: ["application/json"])
   plug(:fetch_query_params)
   plug(:match)
   plug(:dispatch)
@@ -46,6 +46,14 @@ defmodule BeamPM.OcelLogIngest do
         |> Plug.Conn.send_resp(
           201,
           JSON.encode!(%{"accepted" => length(log["events"]), "log_id" => log_id})
+        )
+
+      {:too_many, key, max} ->
+        conn
+        |> Plug.Conn.put_resp_content_type("application/json")
+        |> Plug.Conn.send_resp(
+          413,
+          JSON.encode!(%{"accepted" => 0, "errors" => ["#{key}:too_many"], "max" => max})
         )
 
       {:error, errors} ->
@@ -143,9 +151,19 @@ defmodule BeamPM.OcelLogIngest do
   defp validate_log(%{} = body) do
     missing = for k <- @required_log_keys, not Map.has_key?(body, k), do: "missing_key:#{k}"
 
+    max = Application.get_env(:beam4pm, :ocel_log_max_events, 50_000)
+
+    over =
+      Enum.find(["events", "objects"], fn k ->
+        is_list(body[k]) and length(body[k]) > max
+      end)
+
     cond do
       missing != [] ->
         {:error, missing}
+
+      over != nil ->
+        {:too_many, over, max}
 
       true ->
         with :ok <- validate_list(body, "eventTypes"),
@@ -194,10 +212,9 @@ defmodule BeamPM.OcelLogIngest do
             {"type", &is_binary/1},
             {"time", &valid_time?/1}
           ],
-          # sentinel default: a nil filter result would skip the item and
-          # silently accept a missing key (fail-open)
-          v = Map.get(e, k, :__missing__),
-          not pred.(v),
+          # explicit predicate, never truthiness: absent key, JSON null and ""
+          # are errors (a falsy filter value would skip the item, fail-open)
+          invalid_value?(Map.get(e, k, :__missing__), pred),
           into: [],
           do: "missing_or_invalid:#{k}"
 
@@ -213,6 +230,10 @@ defmodule BeamPM.OcelLogIngest do
   end
 
   defp validate_event(_), do: ["not_an_object"]
+
+  # Always returns a strict boolean: absent key, JSON null and "" are errors.
+  defp invalid_value?(v, _pred) when v == :__missing__ or is_nil(v) or v == "", do: true
+  defp invalid_value?(v, pred), do: not pred.(v)
 
   # Dual-form event `time` law: numeric epoch (legacy wasm4pm-compat form)
   # or ISO8601 UTC string (the `BeamPM.Types.OcelEvent.event_time` struct

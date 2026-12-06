@@ -537,15 +537,15 @@ defmodule BeamPM.PowlEdgesEngineTest do
 
   @moduletag :wasm_engine
 
+  unless Rust4PM.wasm_built?() do
+    @moduletag skip: Rust4PM.wasm_missing_reason()
+  end
+
   setup_all do
-    if Rust4PM.wasm_built?() do
-      case Rust4PM.start() do
-        {:ok, _pid} -> :ok
-        {:error, {:already_started, _pid}} -> :ok
-        other -> {:skip, "engine start failed: #{inspect(other)}"}
-      end
-    else
-      {:skip, Rust4PM.wasm_missing_reason()}
+    case Rust4PM.start() do
+      {:ok, _pid} -> :ok
+      {:error, {:already_started, _pid}} -> :ok
+      other -> flunk("engine start failed: #{inspect(other)}")
     end
   end
 

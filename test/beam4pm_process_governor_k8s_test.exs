@@ -55,15 +55,23 @@ defmodule BeamPM.ProcessGovernorK8sTest do
   # test/beam4pm_actuation_k8s_test.exs (see that file for the full
   # rationale, including the two real ExUnit-skip bugs this exact pattern
   # was hardened against).
-  @cluster_skip_reason (try do
-                          case System.cmd("kubectl", ["--context", @context, "cluster-info"],
-                                 stderr_to_stdout: true
-                               ) do
-                            {_out, 0} -> false
-                            {out, _status} -> "kind-ex4pm cluster unreachable: #{String.slice(out, 0, 200)}"
+  @cluster_skip_reason (if is_nil(System.find_executable("kubectl")) do
+                          "LOUD_SKIP[3]: kubectl not found on PATH; cannot probe context #{@context}"
+                        else
+                          try do
+                            case System.cmd("kubectl", ["--context", @context, "cluster-info"],
+                                   stderr_to_stdout: true
+                                 ) do
+                              {_out, 0} ->
+                                false
+
+                              {out, _status} ->
+                                "LOUD_SKIP[3]: #{@context} cluster unreachable: #{String.slice(out, 0, 200)}"
+                            end
+                          rescue
+                            e in ErlangError ->
+                              "LOUD_SKIP[3]: kubectl failed for context #{@context}: #{inspect(e)}"
                           end
-                        rescue
-                          e in ErlangError -> "kubectl not available: #{inspect(e)}"
                         end)
 
   @moduletag :tmp_dir

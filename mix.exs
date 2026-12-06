@@ -88,7 +88,8 @@ defmodule Beam4pm.MixProject do
       # mix.lock for the exact pinned ex4pm version rather than trusting
       # this comment.
       {:ash_ex4pm, "~> 26.10.17"},
-      {:wasmex, "~> 0.15"},
+      # Superset requirement so graphlaw_ex (wasmex ~> 0.18.1) can co-resolve (V2611-047).
+      {:wasmex, ">= 0.15.1 and < 0.19.0"},
       # OCEL evidence-contract phases 2-3: telemetry events + OTel span bridge
       # (lib/beam4pm_evidence.ex).
       {:telemetry, "~> 1.4"},
@@ -110,6 +111,9 @@ defmodule Beam4pm.MixProject do
       # on the sibling checkout, smalt GL28-2 precedent). Test-only: the
       # witness court starts the REAL wasm engine and bridges its admit
       # telemetry into the OCEL accumulator; no runtime consumer in beam4pm.
+      # SWAP_TO_HEX: replace this sibling path dep with the published graphlaw_ex
+      # release once available; CI must check out seanchatmangpt/graphlaw as a
+      # sibling (../graphlaw) until then (V2611-007).
       {:graphlaw_ex, path: "../graphlaw/graphlaw_ex", only: :test},
       {:ex_doc, ">= 0.0.0", only: :dev, runtime: false}
     ]
@@ -125,8 +129,8 @@ defmodule Beam4pm.MixProject do
 
   defp ash_dep do
     if hex_publish?(),
-      do: {:ash, ">= 3.33.6 and < 4.0.0-0"},
-      else: {:ash, ">= 3.33.6 and < 4.0.0-0", override: true}
+      do: {:ash, ">= 3.38.0 and < 4.0.0-0"},
+      else: {:ash, ">= 3.38.0 and < 4.0.0-0", override: true}
   end
 
   defp ash_a2a_dep do

@@ -99,6 +99,11 @@ fi
 
 cd "$ROOT"
 
+case "$MANIFEST" in
+  "$ROOT"/*) ;;
+  *) echo "gate_authorship_check.sh: --manifest must be inside the repo root $ROOT: $MANIFEST" >&2; exit 2 ;;
+esac
+
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 FINDINGS="$WORK/findings"
@@ -121,6 +126,21 @@ is_marked() {
   head -3 "$1" 2>/dev/null | grep -qi "$MARKER"
 }
 
+acceptance_lawful() {
+  # Closed set of lawful acceptance-command shapes. Every argument token is
+  # drawn from [A-Za-z0-9_./=:-] joined by single spaces, so no shell
+  # metacharacter (; | & ` $ ( ) < > quotes, newline) can appear except the
+  # one literal ` && ` of the source+mix-test shape. ".." is refused.
+  local c="$1" a='[A-Za-z0-9_./=:-]+'
+  case "$c" in *..*) return 1 ;; esac
+  printf '%s' "$c" | grep -Eq \
+    -e "^mix (test|run)( $a)+\$" \
+    -e "^mix eds\\.ledger( $a)*\$" \
+    -e "^rebar3 (compile|eunit)( $a)*\$" \
+    -e "^bash scripts/$a( $a)*\$" \
+    -e "^source scripts/env/$a && mix test( $a)*\$"
+}
+
 in_scope() {
   local p="$1" r
   for r in $ROOTS; do
@@ -137,10 +157,71 @@ prerequisite_present() {
   # collaborator is reachable (e.g. cmd:kubectl --context kind-ex4pm
   # cluster-info for the k8s qualification files -- the same probe those
   # tests use for their own @moduletag skip decision).
+  # Exit codes: 0 present, 1 absent, 2 UNVERIFIED (shape not evaluable
+  # safely -- callers refuse, never read it as absent or present).
+  # Evaluated shapes (no eval, no bash -c on manifest text, except the
+  # fixed-form mix test): "command -v <name>", "mix test <path>", and
+  # " && "-joined conjunctions of: "test -f <path>",
+  # 'test -n "${VAR:-}"', "test $(wc -l < <path>) -lt <N>", and
+  # "kubectl --context <ctx> cluster-info". A conjunction is absent if any
+  # evaluable clause is false, UNVERIFIED if none is false and any clause is
+  # not evaluable, present only if every clause is evaluated true.
   case "$1" in
-    cmd:*) bash -c "${1#cmd:}" >/dev/null 2>&1 ;;
+    cmd:*)
+      local pc="${1#cmd:}" rest sawunk=0 clause rc
+      if echo "$pc" | grep -Eq '^command -v [A-Za-z0-9_./-]+$'; then
+        command -v "${pc#command -v }" >/dev/null 2>&1 && return 0 || return 1
+      elif echo "$pc" | grep -Eq '^mix test [A-Za-z0-9_./-]+$'; then
+        bash -c "$pc" >/dev/null 2>&1 && return 0 || return 1
+      fi
+      rest="$pc"
+      local more
+      while :; do
+        case "$rest" in
+          *" && "*) clause="${rest%%" && "*}"; rest="${rest#*" && "}"; more=1 ;;
+          *) clause="$rest"; rest=""; more=0 ;;
+        esac
+        rc=0
+        # An empty/blank clause (leading, trailing or doubled &&) is not
+        # evaluable: UNVERIFIED, never silently dropped.
+        if [ -z "${clause//[[:space:]]/}" ]; then
+          rc=2
+        else
+          prerequisite_clause "$clause" || rc=$?
+        fi
+        if [ "$rc" -eq 1 ]; then return 1; fi
+        if [ "$rc" -ne 0 ]; then sawunk=1; fi
+        [ "$more" -eq 1 ] || break
+      done
+      [ "$sawunk" -eq 0 ] || return 2
+      return 0 ;;
     *) [ -e "$1" ] ;;
   esac
+}
+
+prerequisite_clause() {
+  # One conjunct. 0 true, 1 false, 2 not an evaluable shape.
+  local c="$1" re_f re_n re_wc re_k v n
+  re_f='^test -f ([A-Za-z0-9_./-]+)$'
+  re_n='^test -n "\$\{([A-Z][A-Z0-9_]*):-\}"$'
+  re_wc='^test \$\(wc -l < ([A-Za-z0-9_./-]+)\) -lt ([0-9]+)$'
+  re_k='^kubectl --context ([A-Za-z0-9_./:-]+) cluster-info$'
+  if [[ "$c" =~ $re_f ]]; then
+    case "${BASH_REMATCH[1]}" in *..*) return 2 ;; esac
+    [ -f "${BASH_REMATCH[1]}" ] && return 0 || return 1
+  elif [[ "$c" =~ $re_n ]]; then
+    v="${BASH_REMATCH[1]}"
+    [ -n "${!v:-}" ] && return 0 || return 1
+  elif [[ "$c" =~ $re_wc ]]; then
+    case "${BASH_REMATCH[1]}" in *..*) return 2 ;; esac
+    [ -f "${BASH_REMATCH[1]}" ] || return 1
+    n="$(wc -l < "${BASH_REMATCH[1]}" | tr -d ' ')"
+    [ "$n" -lt "${BASH_REMATCH[2]}" ] && return 0 || return 1
+  elif [[ "$c" =~ $re_k ]]; then
+    command -v kubectl >/dev/null 2>&1 || return 1
+    kubectl --request-timeout=5s --context "${BASH_REMATCH[1]}" cluster-info >/dev/null 2>&1 && return 0 || return 1
+  fi
+  return 2
 }
 
 echo "== GATE AUTHORSHIP: unmarked files under manufactured roots must be admitted =="
@@ -275,6 +356,10 @@ if [ "$MODE" = "exercise" ]; then
   cut -f6 "$ROWS" | sort -u | while IFS= read -r cmd; do
     [ -n "$cmd" ] || continue
     log="$WORK/acceptance.log"
+    if ! acceptance_lawful "$cmd"; then
+      refuse REFUSED_ACCEPTANCE_FAILED "$cmd" "command not in the closed allowlist of lawful acceptance shapes (mix test|run <args>, mix eds.ledger, rebar3 compile|eunit, bash scripts/<file> <args>, source scripts/env/<file> && mix test <args>); no shell metacharacters"
+      continue
+    fi
     set +e
     bash -c "$cmd" > "$log" 2>&1
     status=$?
@@ -293,14 +378,21 @@ if [ "$MODE" = "exercise" ]; then
         # Vacuous run: every test skipped. Honest only if a declared
         # prerequisite artifact is genuinely absent on this host.
         missing_prereq=""
+        unverified_prereq=""
         while IFS=$'\t' read -r p2 k2 d2 s2 e2 c2 pr2 x2; do
           [ "$c2" = "$cmd" ] || continue
           [ "$pr2" != "-" ] || continue
-          if ! prerequisite_present "$pr2"; then
+          prc=0
+          prerequisite_present "$pr2" || prc=$?
+          if [ "$prc" -eq 1 ]; then
             missing_prereq="$pr2"
+          elif [ "$prc" -ne 0 ]; then
+            unverified_prereq="$pr2"
           fi
         done < "$ROWS"
-        if [ -n "$missing_prereq" ]; then
+        if [ -n "$unverified_prereq" ] && [ -z "$missing_prereq" ]; then
+          refuse REFUSED_PREREQUISITE_UNVERIFIED "$cmd" "$summary -- prerequisite shape not safely evaluable (UNVERIFIED, not read as absent): $unverified_prereq"
+        elif [ -n "$missing_prereq" ]; then
           echo "ACCEPTANCE_BLOCKED_PREREQUISITE: $cmd ($summary; prerequisite absent: $missing_prereq)"
           echo "blocked" >> "$WORK/blocked"
         else

@@ -711,22 +711,38 @@ defmodule BeamPM.Powl.Model do
   # ---------------------------------------------------------------------
 
   defp fetch(map, key) when is_binary(key) do
-    case Map.get(map, key, Map.get(map, String.to_existing_atom(key), :__absent__)) do
-      :__absent__ -> :error
-      value -> {:ok, value}
+    case Map.fetch(map, key) do
+      {:ok, value} ->
+        {:ok, value}
+
+      :error ->
+        case existing_atom_or_nil(key) do
+          nil -> :error
+          atom -> Map.fetch(map, atom)
+        end
     end
-  rescue
-    ArgumentError -> :error
   end
 
   defp fetch(map, key) when is_atom(key), do: fetch(map, Atom.to_string(key))
+
+  defp existing_atom_or_nil(key) do
+    String.to_existing_atom(key)
+  rescue
+    ArgumentError -> nil
+  end
 
   # fetch + require the value to be a map (typed error either way).
   defp fetch_map(map, key) do
     case fetch(map, key) do
       {:ok, v} when is_map(v) -> {:ok, v}
-      {:ok, _} -> {:error, {:invalid_field, String.to_atom(key)}}
-      :error -> {:error, {:missing_field, String.to_atom(key)}}
+      {:ok, _} -> {:error, {:invalid_field, safe_atom(key)}}
+      :error -> {:error, {:missing_field, safe_atom(key)}}
     end
+  end
+
+  defp safe_atom(key) do
+    String.to_existing_atom(key)
+  rescue
+    ArgumentError -> key
   end
 end

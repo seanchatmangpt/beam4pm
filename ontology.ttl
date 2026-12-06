@@ -10489,7 +10489,7 @@ bap:hand_authored_test_ferroplan_facades a bpm:HandAuthoredSource ;
     bpm:admissionReason "Facade-parity qualification calling every op through Elixir, Erlang and Gleam on the same ferroplan engine handle and asserting exact equality; the op list is the engine's, not yet ontology facts." ;
     bpm:acceptanceCommand "mix test test/beam4pm_ferroplan_facades_test.exs" ;
     bpm:acceptancePrerequisite "native/ferroplan/target/wasm32-wasip1/release/ferroplan_wasm.wasm" ;
-    bpm:contentSha256 "a1d83a882acec1fdac5a42936cf1139d704ee7417c1985732dde573709811196" ;
+    bpm:contentSha256 "3f233fc9e2dd699f3deb88c0b8f7e99dd9277b3d1ba2ec737ca967f9245338cc" ;
     bpm:admittedAtCommit "f44dcd0" ;
     bpm:admissionExpires "2026-12-31" ;
     bpm:sunsetPlan "Once the ferroplan function surface is admitted as ontology facts, render the parity suite from the same facts as the facades; then delete this admission." .
@@ -10668,10 +10668,54 @@ bap:hand_authored_lib_application a bpm:HandAuthoredSource ;
     bpm:authorizingPrincipal "Sean Chatman (repo owner) via Claude Code session_018iXTYcpGbgf23MZYLe6TCU" ;
     bpm:admissionReason "The OTP application module -- boots BeamPM.Application's supervision tree (including the real Bandit listener for lib/beam4pm_ocel_ingest.ex's router, and, as of the ash_a2a agent-facing wiring, the additive A2A HTTP listener BeamPM.A2ARouter). Necessarily hand-authored: no ontology-fact-driven template exists for an OTP Application callback module, and it predates GATE AUTHORSHIP's own admission of every unmarked file (this file existed before the authorship gate itself was manufactured, so it was never previously surfaced as unadmitted)." ;
     bpm:acceptanceCommand "source scripts/env/rust4pm_reactor_env.sh && mix test --max-requires 1" ;
-    bpm:contentSha256 "c50641c7a8a31b86407490fd634844b3052fe900d177239e6fc05f8db0007ec6" ;
+    bpm:contentSha256 "def9b1c860a99bebb29b1b2c3b05ae8b9645bc66444724a2c90d8d67c40f728c" ;
     bpm:admittedAtCommit "7aa4f64" ;
     bpm:admissionExpires "2026-12-31" ;
     bpm:sunsetPlan "No template family fits an OTP Application callback module today; keep as permanently-admitted hand-authored infrastructure unless a future ggen_igniter OTP-app-shell recipe is added." .
+
+bap:hand_authored_lib_ocel_log_store a bpm:HandAuthoredSource ;
+    bpm:sourcePath "lib/beam4pm_ocel_log_store.ex" ;
+    bpm:authorshipKind bpm:AuthorshipKind_hand_authored_qualification ;
+    bpm:authorizingPrincipal "Sean Chatman (repo owner) via Claude Code session_018iXTYcpGbgf23MZYLe6TCU" ;
+    bpm:admissionReason "V2611-1067: OCEL log store module backing the OCEL log ingest path; hand-authored runtime storage logic with no ontology-fact-driven template today." ;
+    bpm:acceptanceCommand "mix test test/beam4pm_ocel_log_store_test.exs" ;
+    bpm:contentSha256 "11a32ee2214cc9ac547dc9f4a48110083a0f1565992018084f169a3ee6fc4b21" ;
+    bpm:admittedAtCommit "30803f7e1f32275279c063b481580d7fce98d616" ;
+    bpm:admissionExpires "2026-12-31" ;
+    bpm:sunsetPlan "Admit the OCEL log store contract as ontology facts and render this module from them; then delete this admission." .
+
+bap:hand_authored_test_ocel_log_store a bpm:HandAuthoredSource ;
+    bpm:sourcePath "test/beam4pm_ocel_log_store_test.exs" ;
+    bpm:authorshipKind bpm:AuthorshipKind_hand_authored_qualification ;
+    bpm:authorizingPrincipal "Sean Chatman (repo owner) via Claude Code session_018iXTYcpGbgf23MZYLe6TCU" ;
+    bpm:admissionReason "V2611-1067: Chicago qualification of the OCEL log store against real state, no mocks." ;
+    bpm:acceptanceCommand "mix test test/beam4pm_ocel_log_store_test.exs" ;
+    bpm:contentSha256 "5de8e389661cf3517ca053ee91976d8aa16bdccb042f17648ac7fd3e85ec66c6" ;
+    bpm:admittedAtCommit "30803f7e1f32275279c063b481580d7fce98d616" ;
+    bpm:admissionExpires "2026-12-31" ;
+    bpm:sunsetPlan "Render from ontology facts once the OCEL log store contract is admitted; then delete this admission." .
+
+bap:hand_authored_lib_ocel_log_ingest a bpm:HandAuthoredSource ;
+    bpm:sourcePath "lib/beam4pm_ocel_log_ingest.ex" ;
+    bpm:authorshipKind bpm:AuthorshipKind_hand_authored_qualification ;
+    bpm:authorizingPrincipal "Sean Chatman (repo owner) via Claude Code session_018iXTYcpGbgf23MZYLe6TCU" ;
+    bpm:admissionReason "V2611-1067: OCEL log ingest module feeding the OCEL log store; hand-authored runtime ingest logic with no ontology-fact-driven template today." ;
+    bpm:acceptanceCommand "mix test test/beam4pm_ocel_log_ingest_test.exs" ;
+    bpm:contentSha256 "f79276437ed936b483835f1aab42ea2b9797e46de7be3e7bceb68658c09e6813" ;
+    bpm:admittedAtCommit "30803f7e1f32275279c063b481580d7fce98d616" ;
+    bpm:admissionExpires "2026-12-31" ;
+    bpm:sunsetPlan "Admit the OCEL log ingest contract as ontology facts and render this module from them; then delete this admission." .
+
+bap:hand_authored_test_ocel_log_ingest a bpm:HandAuthoredSource ;
+    bpm:sourcePath "test/beam4pm_ocel_log_ingest_test.exs" ;
+    bpm:authorshipKind bpm:AuthorshipKind_hand_authored_qualification ;
+    bpm:authorizingPrincipal "Sean Chatman (repo owner) via Claude Code session_018iXTYcpGbgf23MZYLe6TCU" ;
+    bpm:admissionReason "V2611-1067: Chicago qualification of the OCEL log ingest path against real state, no mocks." ;
+    bpm:acceptanceCommand "mix test test/beam4pm_ocel_log_ingest_test.exs" ;
+    bpm:contentSha256 "65f2fc2ef7480639a459da7f0fc56279c405413b07b9f2e6746ae0eb83e3201a" ;
+    bpm:admittedAtCommit "30803f7e1f32275279c063b481580d7fce98d616" ;
+    bpm:admissionExpires "2026-12-31" ;
+    bpm:sunsetPlan "Render from ontology facts once the OCEL log ingest contract is admitted; then delete this admission." .
 
 bap:hand_authored_lib_a2a_agent a bpm:HandAuthoredSource ;
     bpm:sourcePath "lib/beam4pm_a2a_agent.ex" ;
@@ -10857,7 +10901,7 @@ bap:hand_authored_test_powl_edges a bpm:HandAuthoredSource ;
     bpm:admissionReason "Chicago qualification of the POWL data edge: BeamPM.Powl.Model serde, HddlPowl and FondPowl converters, the OCEL accumulator, and an anti-vacuity mutated-model roundtrip; a second module exercises the accumulator against the real rust4pm wasm engine and skips visibly when the artifact is absent." ;
     bpm:acceptanceCommand "mix test test/beam4pm_powl_edges_test.exs" ;
     bpm:acceptancePrerequisite "native/rust4pm-wasm/target/wasm32-wasip1/release/rust4pm_wasm.wasm" ;
-    bpm:contentSha256 "a51f72ca5c1719846841f1047885e2e67178fbea5a813bc731b1b5d02f7e15aa" ;
+    bpm:contentSha256 "b9aa276a917f65dc01efdcba9bc8cb72818fa4d1f0cc022e043ed75ba017f131" ;
     bpm:admittedAtCommit "26a84eac" ;
     bpm:admissionExpires "2026-12-31" ;
     bpm:sunsetPlan "Render from ontology facts once POWL serde and converters are admitted as bpm: facts; then delete this admission." .
@@ -11024,7 +11068,7 @@ bap:hand_authored_repair_lib_beam4pm_powl_model_ex a bpm:HandAuthoredSource ;
     bpm:authorizingPrincipal "Sean Chatman (repo owner) via Claude Code fleet repair lane REPAIR-beam4pm (2026-10-03)" ;
     bpm:admissionReason "Hand-authored typed data edge over the rust4pm serde POWL model (BeamPM.Powl.Model); no pack template renders it. Dropped by the 2026-10-01 regeneration; re-admitted unchanged." ;
     bpm:acceptanceCommand "mix test test/beam4pm_powl_edges_test.exs" ;
-    bpm:contentSha256 "3a87452265a05e5f7c8e00ba32058e4e83b43aa8687afab3019621554cc12386" ;
+    bpm:contentSha256 "eb64f942b7b9ca804680956ffaf936e303b3c1bb7a8be7c7df1a0cac3decd460" ;
     bpm:admittedAtCommit "bd6d48f" ;
     bpm:admissionExpires "2026-12-31" ;
     bpm:sunsetPlan "Migrate the capability into bpm: facts + a pack template and render it; then delete this admission." .
@@ -23015,7 +23059,7 @@ bex:rustCiAudit
     a gha:Step ;
     gha:inJob bex:rustCiTest ; gha:stepOrder 7 ;
     gha:stepName "cargo audit (advisory, non-blocking)" ;
-    gha:runCommand """cargo install cargo-audit --locked || true
+    gha:runCommand """cargo install cargo-audit --locked
 cd native/ferroplan && cargo audit || echo "::warning::pre-existing RUSTSEC debt remains advisory"
 """ .
 

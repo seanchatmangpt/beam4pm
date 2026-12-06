@@ -24,7 +24,14 @@ defmodule BeamPM.OcelIngest.Router do
 
   use Plug.Router
 
-  plug(Plug.Parsers, parsers: [:json], json_decoder: JSON, pass: ["application/json"])
+  @max_batch 10_000
+
+  plug(Plug.Parsers,
+    parsers: [:json],
+    json_decoder: JSON,
+    pass: ["application/json"],
+    length: 8_000_000
+  )
   plug(:match)
   plug(:dispatch)
 
@@ -44,6 +51,9 @@ defmodule BeamPM.OcelIngest.Router do
 
   defp handle_ingest(conn, "ocel_event") do
     case conn.body_params do
+      %{"events" => events} when is_list(events) and length(events) > @max_batch ->
+        batch_too_large(conn)
+
       %{"events" => events} when is_list(events) ->
         results = Enum.map(events, &decode_one(&1, :ocel_event))
         respond_batch(conn, results)
@@ -61,6 +71,9 @@ defmodule BeamPM.OcelIngest.Router do
 
   defp handle_ingest(conn, "ocel_object") do
     case conn.body_params do
+      %{"objects" => objects} when is_list(objects) and length(objects) > @max_batch ->
+        batch_too_large(conn)
+
       %{"objects" => objects} when is_list(objects) ->
         results = Enum.map(objects, &decode_one(&1, :ocel_object))
         respond_batch(conn, results)
@@ -219,6 +232,10 @@ defmodule BeamPM.OcelIngest.Router do
 
   defp relationship_to_json(%BeamPM.Types.OcelRelationship{} = r) do
     %{"qualifier" => r.qualifier, "object_id" => r.object_id}
+  end
+
+  defp batch_too_large(conn) do
+    send_json(conn, 413, %{"ok" => false, "error" => "batch_too_large", "max" => @max_batch})
   end
 
   defp send_json(conn, status, payload) do

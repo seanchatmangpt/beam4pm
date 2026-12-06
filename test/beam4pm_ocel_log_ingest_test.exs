@@ -131,6 +131,34 @@ defmodule BeamPM.OcelLogIngestTest do
     assert OcelLogStore.count() == before
   end
 
+  # -- Explicit JSON null is refused like an absent key (no falsy fail-open) --
+
+  for key <- ["id", "type", "time"] do
+    test "post /api/ocel/ingest refuses explicit null #{key} with 422 like an absent key" do
+      key = unquote(key)
+      before = OcelLogStore.count()
+      log = valid_log()
+      good = %{"id" => "e-ok", "type" => "Create Order", "time" => 1_766_200_000.0}
+
+      null_event = Map.put(good, key, nil)
+      absent_event = Map.delete(good, key)
+
+      null_resp = post_log(Map.put(log, "events", [null_event]))
+      absent_resp = post_log(Map.put(log, "events", [absent_event]))
+
+      assert null_resp.status == 422
+      assert absent_resp.status == 422
+
+      null_body = JSON.decode!(null_resp.resp_body)
+      absent_body = JSON.decode!(absent_resp.resp_body)
+      assert null_body["accepted"] == 0
+      assert null_body["errors"] == absent_body["errors"]
+      assert null_body["errors"] == ["events[0]:missing_or_invalid:#{key}"]
+
+      assert OcelLogStore.count() == before
+    end
+  end
+
   test "post /api/ocel/ingest still accepts numeric epoch times (back-compat)" do
     conn = post_log(valid_log())
     assert conn.status == 201
@@ -150,6 +178,38 @@ defmodule BeamPM.OcelLogIngestTest do
     resp = JSON.decode!(conn.resp_body)
     assert "missing_key:objectTypes" in resp["errors"]
     assert resp["accepted"] == 0
+  end
+
+  test "post /api/ocel/ingest refuses over-cap events with 413 before validation" do
+    prior = Application.fetch_env(:beam4pm, :ocel_log_max_events)
+    Application.put_env(:beam4pm, :ocel_log_max_events, 3)
+
+    on_exit(fn ->
+      case prior do
+        {:ok, v} -> Application.put_env(:beam4pm, :ocel_log_max_events, v)
+        :error -> Application.delete_env(:beam4pm, :ocel_log_max_events)
+      end
+    end)
+
+    before = OcelLogStore.count()
+    # items are invalid on purpose: the cap must fire before per-item validation
+    events = for i <- 1..4, do: %{"id" => "e-#{i}"}
+    conn = post_log(Map.put(valid_log(), "events", events))
+
+    assert conn.status == 413
+    resp = JSON.decode!(conn.resp_body)
+    assert resp["errors"] == ["events:too_many"]
+    assert resp["max"] == 3
+    assert OcelLogStore.count() == before
+
+    objects = for i <- 1..4, do: %{"id" => "o-#{i}", "type" => "Order"}
+    conn = post_log(Map.put(valid_log(), "objects", objects))
+    assert conn.status == 413
+    assert JSON.decode!(conn.resp_body)["errors"] == ["objects:too_many"]
+    assert OcelLogStore.count() == before
+
+    # at the cap is still accepted
+    assert post_log(Map.put(valid_log(), "events", Enum.take(valid_log()["events"], 2))).status == 201
   end
 
   # -- Query surface (V8-SIM-BEAM) -------------------------------------------

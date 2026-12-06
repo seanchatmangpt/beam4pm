@@ -34,6 +34,9 @@
 # failures 2026-09-25, then green with the corrected name.
 set -euo pipefail
 
+cd "$(cd "$(dirname "$0")/.." && pwd)"
+[ -f mix.exs ] || { echo "igniter_sync: mix.exs not found in repo root" >&2; exit 2; }
+
 PACK="${PACK:-vendor/ggen-marketplace/packs/beam4pm-process-model-pack}"
 IGN="$PACK/igniter"
 
@@ -42,9 +45,22 @@ IGN="$PACK/igniter"
 # that generated domain before rebuilding it, so compile the adapter's explicit
 # bootstrap stub until the new domain has been generated and compiled.
 mkdir -p tmp_probe
-A2A_BOOTSTRAP_SENTINEL="/tmp/beam4pm-a2a-gate-bootstrap"
-touch "$A2A_BOOTSTRAP_SENTINEL"
-trap 'rm -f "$A2A_BOOTSTRAP_SENTINEL"' EXIT
+# Per-run sentinel dir (mktemp -d), exported for consumers. lib/beam4pm_a2a_agent.ex
+# checks /tmp/beam4pm-a2a-gate-bootstrap or the repo-root .beam4pm-a2a-gate-bootstrap
+# (cwd-relative; gitignored), so the repo-root sentinel is also touched to keep it working.
+A2A_BOOTSTRAP_DIR="$(mktemp -d)"
+A2A_BOOTSTRAP_SENTINEL="$A2A_BOOTSTRAP_DIR/beam4pm-a2a-gate-bootstrap"
+export A2A_BOOTSTRAP_SENTINEL
+A2A_REPO_SENTINEL_PREEXISTED=0
+[ -e .beam4pm-a2a-gate-bootstrap ] && A2A_REPO_SENTINEL_PREEXISTED=1
+touch "$A2A_BOOTSTRAP_SENTINEL" .beam4pm-a2a-gate-bootstrap
+cleanup_sentinel() {
+  rm -rf "$A2A_BOOTSTRAP_DIR"
+  if [ "$A2A_REPO_SENTINEL_PREEXISTED" -eq 0 ]; then
+    rm -f .beam4pm-a2a-gate-bootstrap
+  fi
+}
+trap cleanup_sentinel EXIT
 
 mix deps.get
 # Remove cached project compiler state that can otherwise cause Mix to reload
@@ -184,6 +200,7 @@ mix compile --force --warnings-as-errors
 #     on failure. Delete the old per-resource directory first since the
 #     output path itself changed (a stale one wouldn't be pruned by
 #     --on-stale, which no longer applies to a single-output template).
+[ -f mix.exs ] || exit 2
 rm -rf test/beam4pm_ash/resources
 mix ggen_igniter.sync \
   --ontology "$MERGED_TTL" \

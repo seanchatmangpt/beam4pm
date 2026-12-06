@@ -38,13 +38,11 @@ for direct intervention.
 
 A wide, still-growing slice, manufactured via the `beam4pm-process-model-pack`
 (`vendor/ggen-marketplace/packs/beam4pm-process-model-pack`) from the
-`bpm:RecordType` individuals currently admitted in `ontology.ttl` (981 as of
-2026-09-27; the pre-WS2 slice was 290, and the merge-day 2026-09-27 merge
-added 30 `bpm:aloop_*_rt` ALOOP episode-loop record types).
+`bpm:RecordType` individuals currently admitted in `ontology.ttl` (exact
+count: `docs/reference/beam4pm_types_reference.md`; the pre-WS2 slice was 290).
 
-- 981 record types admitted in the graph (still 647 `Ash.Resource` modules —
-  see below; the 30 ALOOP episode-loop record types added on merge-day
-  2026-09-27 have no Ash projection yet). The original process-mining/runtime core is still there —
+- Record types admitted in the graph (see `docs/reference/beam4pm_types_reference.md`
+  for the exact count; 673 `Ash.Resource` modules — see below). The original process-mining/runtime core is still there —
   event/log identity (`ocel_event`, `ocel_object`, `ocel_relationship`,
   `event_log`, `event_type`, `object_type`, `ocel_attribute`,
   `object_attribute_change`, `log_trace`), process models (`dfg_edge`,
@@ -60,10 +58,10 @@ added 30 `bpm:aloop_*_rt` ALOOP episode-loop record types).
   such as `billing_account`, `entitlement_grant`, `tenant_resource_quota`,
   `renewal_risk`, `vulnerability_scan_evidence`). See
   `docs/reference/beam4pm_types_reference.md` (itself ggen-generated) for the
-  full, exact field-level reference of all 981.
+  full, exact field-level reference of every admitted type.
 - Four projections: Erlang, Elixir, Gleam (`gleam/`, with two
   disclosed type divergences noted in its generated comments), and Ash
-  (`lib/beam4pm_ash/resources/` — 647 `Ash.Resource` modules, one file per
+  (`lib/beam4pm_ash/resources/` — 673 `Ash.Resource` modules, one file per
   resource — manufactured by a second, Elixir-native engine: the
   `ggen_igniter` hex package via
   `scripts/igniter_sync.sh`; its manifest probe renders byte-identical to the

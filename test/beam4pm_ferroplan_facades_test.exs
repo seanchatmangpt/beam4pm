@@ -81,7 +81,12 @@ defmodule BeamPM.FerroplanFacadesTest do
   defp gleam(fun, args), do: apply(@gleam_mod, fun, args)
 
   setup_all do
-    {:ok, engine_pid} = BeamPM.Ferroplan.start()
+    engine_pid =
+      case BeamPM.Ferroplan.start() do
+        {:ok, pid} -> pid
+        {:error, {:already_started, pid}} -> pid
+        other -> flunk("ferroplan engine start failed: #{inspect(other)}")
+      end
 
     if File.exists?(@gleam_ebin) do
       true = Code.append_path(@gleam_ebin)

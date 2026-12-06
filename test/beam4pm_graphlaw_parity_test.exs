@@ -53,7 +53,27 @@ defmodule BeamPM.GraphlawParityTest do
 
   @fixture_dir Path.expand("fixtures/graphlaw_parity", __DIR__)
   @ontology_path Path.expand("../ontology.ttl", __DIR__)
-  @praxis_wasm_path "/Users/sac/praxis/crates/praxis-graphlaw-wasm/pkg/praxis_graphlaw_wasm_bg.wasm"
+  @praxis_root System.get_env("PRAXIS_ROOT") || "/Users/sac/praxis"
+  @praxis_wasm_path Path.join(
+                      @praxis_root,
+                      "crates/praxis-graphlaw-wasm/pkg/praxis_graphlaw_wasm_bg.wasm"
+                    )
+  # Typed loud skip (compile-time; ExUnit cannot skip from a test body).
+  # BEAM4PM_REQUIRE_PRAXIS=1 disables the skip so a missing artifact fails.
+  @praxis_skip_reason (cond do
+                         File.exists?(@praxis_wasm_path) ->
+                           false
+
+                         System.get_env("BEAM4PM_REQUIRE_PRAXIS") == "1" ->
+                           false
+
+                         true ->
+                           "LOUD_SKIP[3]: praxis wasm artifact missing at #{@praxis_wasm_path}; " <>
+                             "build it from the praxis checkout with `just wasm-playground` " <>
+                             "(runs `cd crates/praxis-graphlaw-wasm && wasm-pack build --target web " <>
+                             "--out-dir pkg --release`); set PRAXIS_ROOT to a praxis checkout " <>
+                             "containing it; BEAM4PM_REQUIRE_PRAXIS=1 to fail instead of skip"
+                       end)
 
   # --- Flip-ledger pins (observed 2026-09-18, corners 1 and 2 identical) ---
 
@@ -230,6 +250,7 @@ defmodule BeamPM.GraphlawParityTest do
     assert via_direct == pinned
   end
 
+  @tag skip: @praxis_skip_reason
   test "third corner pin: praxis-graphlaw-wasm artifact identity is unchanged" do
     assert File.exists?(@praxis_wasm_path),
            "third-corner artifact missing at #{@praxis_wasm_path} -- family contract broken"

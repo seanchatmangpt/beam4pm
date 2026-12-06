@@ -108,7 +108,8 @@ find_manufactured() {
 }
 
 echo "== pass 1: locating manufactured files by header marker =="
-mapfile -t before_files < <(find_manufactured)
+before_files=()
+while IFS= read -r line; do before_files+=("$line"); done < <(find_manufactured)
 echo "found ${#before_files[@]} manufactured files"
 
 echo "== pass 2: sha256 before deletion =="
@@ -155,10 +156,32 @@ before_sums="$(for f in "${before_files[@]}"; do shasum -a 256 "$f"; done | sort
 # run` has already deleted it and before igniter_sync.sh's own internal
 # `mix test` runs. Left unstashed, that same internal `mix test` fails with
 # "BeamPM.Ash.Domain is not a Spark DSL module", not a real regression.
+# Leak-window fix: every temp resource variable is initialised empty and an
+# early cleanup trap is armed BEFORE any mktemp/touch, so a failure (or signal
+# that runs the EXIT trap) between creation and the full on_exit trap below can
+# never strand a temp dir or the repo-root sentinel. Nothing destructive has
+# happened yet at this point (deletion starts in pass 3, after on_exit is
+# armed), so the early trap only removes what this script created.
+STASH_DIR=""
+ONTOLOGY_BACKUP=""
+A2A_BOOTSTRAP_DIR=""
+BACKUP_DIR=""
+A2A_BOOTSTRAP_REPO_SENTINEL=".beam4pm-a2a-gate-bootstrap"
+early_cleanup() {
+  status=$?
+  [ -z "$STASH_DIR" ] || rm -rf "$STASH_DIR"
+  [ -z "$ONTOLOGY_BACKUP" ] || rm -f "$ONTOLOGY_BACKUP"
+  [ -z "$A2A_BOOTSTRAP_DIR" ] || rm -rf "$A2A_BOOTSTRAP_DIR"
+  [ -z "$BACKUP_DIR" ] || rm -rf "$BACKUP_DIR"
+  rm -f "$A2A_BOOTSTRAP_REPO_SENTINEL"
+  exit "$status"
+}
+trap early_cleanup EXIT
 STASH_DIR="$(mktemp -d)"
 ONTOLOGY_BACKUP="$(mktemp)"
-A2A_BOOTSTRAP_SENTINEL="/tmp/beam4pm-a2a-gate-bootstrap"
-A2A_BOOTSTRAP_REPO_SENTINEL=".beam4pm-a2a-gate-bootstrap"
+A2A_BOOTSTRAP_DIR="$(mktemp -d)"
+A2A_BOOTSTRAP_SENTINEL="$A2A_BOOTSTRAP_DIR/beam4pm-a2a-gate-bootstrap"
+export A2A_BOOTSTRAP_SENTINEL
 touch "$A2A_BOOTSTRAP_SENTINEL" "$A2A_BOOTSTRAP_REPO_SENTINEL"
 cp ontology.ttl "$ONTOLOGY_BACKUP"
 HAND_AUTHORED_DEPENDENT_TESTS=(
@@ -248,7 +271,8 @@ on_exit() {
   rm -f "$STASH_DIR/beam4pm_receipt_chain.ex"
   restore_stash
   restore_ontology
-  rm -f "$A2A_BOOTSTRAP_SENTINEL" "$A2A_BOOTSTRAP_REPO_SENTINEL"
+  rm -rf "$A2A_BOOTSTRAP_DIR"
+  rm -f "$A2A_BOOTSTRAP_REPO_SENTINEL"
   rm -rf "$BACKUP_DIR"
   exit "$status"
 }
@@ -267,7 +291,8 @@ for f in "${HAND_AUTHORED_DEPENDENT_TESTS[@]}"; do
 done
 
 echo "== pass 2b: compose canonical ontology fragments into admitted O* =="
-mapfile -t ONTOLOGY_FRAGMENTS < <(find ontology -type f -name '*.ttl' -print 2>/dev/null | LC_ALL=C sort)
+ONTOLOGY_FRAGMENTS=()
+while IFS= read -r line; do ONTOLOGY_FRAGMENTS+=("$line"); done < <(find ontology -type f -name '*.ttl' -print 2>/dev/null | LC_ALL=C sort)
 for fragment in "${ONTOLOGY_FRAGMENTS[@]}"; do
   echo "compose: $fragment"
   printf '\n\n# ---- composed canonical fragment: %s ----\n' "$fragment" >> ontology.ttl
@@ -381,11 +406,18 @@ restore_stash
 # trap (from this point on, a pass-4 hash mismatch is a real determinism
 # bug to report, never a destructive-deletion event to roll back) and drop
 # the now-unneeded pre-delete backup.
+#
+# The disarmed trap can no longer clean up, so run the non-destructive
+# cleanup here first: the bootstrap sentinel dir and the repo-root sentinel
+# must not leak on a successful run (restore_stash/restore_ontology already ran).
+rm -rf "$A2A_BOOTSTRAP_DIR"
+rm -f "$A2A_BOOTSTRAP_REPO_SENTINEL"
 trap - EXIT
 rm -rf "$BACKUP_DIR"
 
 echo "== pass 4: sha256 after regeneration =="
-mapfile -t after_files < <(find_manufactured)
+after_files=()
+while IFS= read -r line; do after_files+=("$line"); done < <(find_manufactured)
 after_sums="$(for f in "${after_files[@]}"; do shasum -a 256 "$f"; done | sort)"
 
 if [ "$before_sums" != "$after_sums" ]; then
