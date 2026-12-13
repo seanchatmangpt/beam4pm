@@ -183,7 +183,7 @@ DEMO_EOF
 RUN erlc -o /app/_build/default/lib/beam4pm/ebin /app/demo/beam4pm_demo.erl
 
 # --- final ---------------------------------------------------------------
-FROM hexpm/erlang:29.1-debian-bookworm-20260918-slim
+FROM hexpm/erlang:29.2-debian-bookworm-20261123-slim
 
 ENV LANG=C.UTF-8
 
