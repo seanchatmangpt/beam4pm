@@ -293,6 +293,17 @@
     ;; scripts/ocel_ingest_sync.sh.
   )
 
+  (:action run-sync-script
+    :parameters (?c - component ?m - module)
+    :precondition (and
+      (existing-code-checked ?c)
+      (component-designed ?c)
+    )
+    :effect (component-built ?c ?m)
+    ;; real: execute scripts/koala_routes_sync.sh to materialize the
+    ;; ggen_igniter-generated router module ?m for component ?c.
+  )
+
   ;; -- shared generic actions (design/build/test/verify/document/close) --
 
   (:action check-existing-code
